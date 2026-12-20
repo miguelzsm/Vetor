@@ -6,6 +6,14 @@
 
 ![Ecrã de calibração do Vetor com a sens atual opcional e a escolha do modo de teste](docs/inicio.png)
 
+## Sens dos pros
+
+Na aba **Pros**, pesquisa entre **546 perfis** por nome ou equipa. Compara o DPI, a sensibilidade e o eDPI de jogadores como aspas, TenZ, Demon1 e Zekken. Indica o teu DPI para converter a sens do jogador e escolhe **Usar na calibração** para a experimentar no próximo teste.
+
+![Lista de perfis e conversão para o DPI do teu rato](docs/pros.png)
+
+A lista funciona offline e inclui também antigos profissionais. Os dados de [ProSettings](https://prosettings.net/lists/valorant/) e [ValDB](https://valdb.gg/pro-settings/) foram consultados a 20/12/2026 e podem mudar. Cada perfil tem uma ligação para consultar a fonte dos valores.
+
 ## Escolhe o teste
 
 | Modo | Tempo estimado | Rondas | Disparos pontuados | Quando usar |
@@ -39,7 +47,8 @@ As imagens usam dados simulados. Os quatro perfis de contorno são aproximaçõe
 
 | Versão | Alteração principal | Aplicação |
 | --- | --- | --- |
-| [**2.0.0**](https://github.com/smiguelmonas-wq/Vetor/releases/tag/v2.0.0) | Teste rápido, afinação adaptativa, análise e personalização | [Descarregar 2.0.0](https://github.com/smiguelmonas-wq/Vetor/releases/download/v2.0.0/Vetor.exe) |
+| [**2.1.0**](https://github.com/smiguelmonas-wq/Vetor/releases/tag/v2.1.0) | 546 perfis de jogadores e conversão de DPI | [Descarregar 2.1.0](https://github.com/smiguelmonas-wq/Vetor/releases/download/v2.1.0/Vetor.exe) |
+| [2.0.0](https://github.com/smiguelmonas-wq/Vetor/releases/tag/v2.0.0) | Teste rápido, afinação adaptativa, análise e personalização | [Descarregar 2.0.0](https://github.com/smiguelmonas-wq/Vetor/releases/download/v2.0.0/Vetor.exe) |
 | [1.1.0](https://github.com/smiguelmonas-wq/Vetor/releases/tag/v1.1.0) | Sensibilidade de partida opcional | [Descarregar 1.1.0](https://github.com/smiguelmonas-wq/Vetor/releases/download/v1.1.0/Vetor.exe) |
 | [1.0.0](https://github.com/smiguelmonas-wq/Vetor/releases/tag/v1.0.0) | Primeira calibração com 30 rondas | [Descarregar 1.0.0](https://github.com/smiguelmonas-wq/Vetor/releases/download/v1.0.0/Vetor.exe) |
 

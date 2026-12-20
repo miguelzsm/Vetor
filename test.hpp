@@ -306,9 +306,74 @@ void benchmark(){
         cout<<"Simulation "<<mode<<"  n="<<size<<"  median absolute % error "<<median(errors)<<"  p90 "<<errors[errors.size()*9/10]<<"  no suggestion "<<invalid<<"  tentative "<<ambiguous<<endl;
     }
 }
+void proChecks(){
+    App a;a.testing=true;a.raw=true;
+    auto &b=a.pros;
+    assert(profileCount>=500&&b.count()==profileCount);
+    map<Str,bool> ids;
+    for(auto &profile:roster){
+        assert(*profile.name&&*profile.id&&!ids[profile.id]);ids[profile.id]=true;
+        assert(profile.dpi>=50&&profile.dpi<=100000&&profile.units>=100&&profile.units<=50000);
+        assert(profile.link().find(L"https://")==0);
+        assert(Str(profile.id).find_first_not_of(L"abcdefghijklmnopqrstuvwxyz0123456789_-")==Str::npos);
+        assert(profile.forDpi(0)==profile.forDpi(profile.dpi));
+        for(int dpi:{50,400,800,1234,1600,3200,100000}){
+            double exact=profile.edpi()/dpi;int value=profile.forDpi(dpi);
+            if(exact<.01-1e-10||exact>5.+1e-10)assert(value==-1);
+            else assert(value>=MIN_S&&value<=MAX_S&&abs(exact-value*.001)<=.0005000001);
+        }
+    }
+    render(a,L"home");assert(a.at(624,39)==OpenPros&&a.at(753,39)==OpenSettings);
+    a.action(OpenPros);render(a,L"pros");
+    assert(a.page==Pros&&a.at(92,184)==ProQuery&&a.at(123,287)==ProRow);
+    assert(a.at(814,435)==ProDpi&&a.at(892,606)==ProApply&&a.at(1032,606)==ProCopy);
+    assert(a.at(1029,677)==ProSource);
+    assert(b.selected()&&b.selected()->edpi()==320);
+    a.action(ProRow+1);a.action(ProPreset+1);
+    assert(b.selected()->forDpi(b.numericDpi())==550);
+    render(a,L"pros-compare");
+    a.action(ProQuery);for(auto c:Str(L"tENz"))a.typeChar(c);
+    assert(b.count()==1&&Str(b.selected()->name)==L"TenZ");
+    a.action(ProApply);assert(a.page==Home&&a.entered()==550&&a.savedSens==550);
+    a.action(Start);a.action(Begin);assert(a.s.baseline==550);
+    a.pause();a.action(Leave);a.action(OpenPros);
+    a.action(ProFilter+2);assert(b.count()==0&&!b.selected());
+    render(a,L"pros-empty");a.action(ProApply);assert(a.page==Pros);
+    a.action(ProReset);assert(b.count()==profileCount);
+    a.action(ProDpi);a.proInsert(L"48");assert(b.numericDpi()<0);
+    render(a,L"pros-wrong");assert(a.at(885,602)==None);
+    a.action(ProDpi);a.proInsert(L"100000");assert(b.selected()->forDpi(b.numericDpi())==-1);
+    a.action(ProClearDpi);assert(!b.numericDpi());
+    a.action(ProQuery);a.proInsert(L"kru");assert(b.count()>0);render(a,L"pros-kru");
+    a.proKey('A',true,false);a.proInsert(L"Ivy");assert(b.count()==2);
+    a.action(ProErase);a.proInsert(L"xanarchy");
+    assert(b.count()==1&&b.selected()->sens()==L"0.4325"&&b.selected()->forDpi(0)==433);
+    a.action(ProReset);
+    int total=0;
+    for(int i=1;i<=4;i++){
+        a.action(ProFilter+i);total+=b.count();
+        for(int j:b.matches)if(i<4)assert(roster[j].dpi==dpiTypes[i]);
+    }
+    assert(total==profileCount);
+    a.action(ProFilter);
+    for(int col=0;col<5;col++){
+        a.action(ProSort+col);assert(!b.descending&&b.sortBy==col);
+        if(col==4)for(int j=1;j<b.count();j++)assert(roster[b.matches[j]].product()>=roster[b.matches[j-1]].product());
+        a.action(ProSort+col);assert(b.descending);
+        a.action(ProSort+col);assert(b.sortBy==-1);
+    }
+    a.proKey(VK_END,false,false);assert(b.chosen==profileCount-1);
+    b.turn(1);assert(b.chosen==profileCount-1);
+    render(a,L"pros-end",770,525);
+    a.proKey(VK_HOME,false,false);assert(b.chosen==0&&b.offset==0);
+    a.proKey(VK_NEXT,false,false);assert(b.chosen==profileRows);
+    a.proKey(VK_UP,false,false);assert(b.chosen==profileRows-1&&b.offset==0);
+    a.action(ProReset);a.action(ProApply);assert(a.entered()==400&&a.s.baseline==550);
+    cout<<"PASS "<<profileCount<<" profiles, search, filters, homonyms, pages, sorting, DPI conversion, applied sens and retained baseline.\n";
+}
 int wmain(int argc,wchar_t**argv){
     if(argc==2&&Str(argv[1])==L"--simulation"){benchmark();return 0;}
-    assert(initGraphics());tests();checks();manualChecks();flow();modes();
+    assert(initGraphics());tests();checks();manualChecks();flow();modes();proChecks();
     if(argc==2){
         App user;user.testing=true;user.raw=true;
         ifstream file{fs::path(argv[1])};

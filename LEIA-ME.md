@@ -1,6 +1,18 @@
-# Vetor 2.0
+# Vetor 2.1
 
 Aplicação independente para Windows x64, em português. Compara sensibilidades de mira sem zoom para VALORANT usando o teu próprio rato. Funciona offline e não lê nem altera o jogo.
+
+## Sens dos pros
+
+1. Abre **Pros** e escreve o nome do jogador ou da equipa na pesquisa. Podes usar **Ctrl+F**, filtrar por DPI ou clicar nos títulos das colunas para alternar entre ordem crescente, decrescente e inicial. A roda do rato muda de página e as setas para cima e para baixo mudam de perfil.
+2. Seleciona um perfil para consultar os valores originais. O eDPI é o produto do DPI pela sensibilidade de mira sem zoom. A distância em cm/360° é calculada a partir do eDPI original.
+3. Introduz **O teu DPI** ou usa os atalhos de 400, 800 e 1600. Se o campo ficar vazio, o Vetor assume o DPI do perfil selecionado. O valor que indicares fica guardado em `dpi.txt` na pasta local do Vetor. A app não altera as definições do rato.
+4. A sens equivalente é o eDPI do jogador dividido pelo teu DPI. Por exemplo, 0,200 a 1600 DPI equivale a 0,400 a 800 DPI. O Vetor arredonda a três casas decimais. Se a sens exata sair do intervalo de 0,010 a 5,000, a aplicação bloqueia a cópia e a utilização desse valor.
+5. Escolhe **Copiar** ou **Usar na calibração**. Esta segunda opção preenche o campo **Sens atual**. Se já tens uma sessão em curso, **Retomar** mantém o plano anterior. Para começar com o novo valor, usa **Novo teste**.
+
+Os 546 perfis abrangem jogadores e antigos profissionais. Uma equipa indica a associação publicada na altura da consulta. Um traço indica que não foi incluída uma equipa. Os primeiros nomes são sugestões e a ordem não indica o nível de jogo. Experimentar a sens de outra pessoa é apenas um ponto de partida.
+
+Os registos de `players.inc` incluem o nome, a equipa de referência, o identificador do perfil, o DPI, a sensibilidade em unidades de 0,0001 e a fonte dos valores. A lista combina a tabela de [ValDB](https://valdb.gg/pro-settings/) de 15/12/2026 e os dados da [lista e dos perfis de ProSettings](https://prosettings.net/lists/valorant/) consultados a 20/12/2026. Nos valores revistos em mais de uma fonte, demos prioridade ao perfil individual de VALORANT. A app lê os registos incluídos no executável. Só abre o navegador se clicares no nome da fonte. Os jogadores podem ter alterado os valores desde a consulta.
 
 ## Escolhe o teste
 
@@ -9,7 +21,7 @@ Aplicação independente para Windows x64, em português. Compara sensibilidades
 | Completo | 7 a 10 min | 30 | 360 | Para afinar e confirmar uma sensibilidade |
 | Rápido | 2 a 3 min | 10 | 120 | Para uma primeira estimativa com **menor precisão** |
 
-O rápido compara menos valores e repete menos vezes cada um. Trata o resultado como provisório. Os dois modos guardam o progresso separadamente. Podes fazer um rápido sem perder a sessão completa. Se uma versão anterior do Vetor ainda estiver aberta, fecha-a entre rondas e abre o Vetor 2.0. As sessões anteriores mantêm o método original até ao fim. Para usar o modelo novo escolhe uma nova calibração.
+O rápido compara menos valores e repete menos vezes cada um. Trata o resultado como provisório. Os dois modos guardam o progresso separadamente. Podes fazer um rápido sem perder a sessão completa. Se uma versão anterior do Vetor ainda estiver aberta, fecha-a entre rondas e abre o Vetor 2.1. As sessões anteriores mantêm o método original até ao fim. Para usar o modelo novo escolhe uma nova calibração.
 
 ## Personalização
 

@@ -1,6 +1,7 @@
 #pragma once
 #include "settings.hpp"
 #include "ui.hpp"
+#include "pros.hpp"
 
 void App::step(Draw &d){
     bool first=page==Intro||(page==Pause&&reference);
@@ -167,9 +168,10 @@ void App::paint(ID2D1RenderTarget* rt,double t){
     Draw d(rt);
     if(!d.b)return;
     rt->SetTransform(Matrix3x2F::Scale(k,k)*Matrix3x2F::Translation((width-k*W)*.5f,(height-k*H)*.5f));
-    if(page<=Method||page==Results||page==Insights||(page==Settings&&!screen))nav(d);
+    if(page<=Method||page==Results||page==Insights||page==Pros||(page==Settings&&!screen))nav(d);
     switch(page){
     case Home:home(d);break;
+    case Pros:proPage(d);break;
     case History:archive(d);break;
     case Method:method(d);break;
     case Results:result(d);break;

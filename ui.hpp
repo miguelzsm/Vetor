@@ -22,7 +22,8 @@ void App::nav(Draw&d){
     tab(Menu,235,112,L"Calibração",page==Home);
     tab(Archive,371,91,L"Histórico",page==History||page==Results||page==Insights);
     tab(Info,482,90,L"Método",page==Method);
-    tab(OpenSettings,598,108,L"Definições",page==Settings);
+    tab(OpenPros,589,74,L"Pros",page==Pros);
+    tab(OpenSettings,686,108,L"Definições",page==Settings);
     d.disc(937,40,4,raw?MINT:HOT);
     d.txt(951,20,114,39,raw?L"Raw Input":L"Sem rato",14,MUTED,500);
     d.line(1049,28,1049,52,EDGE);

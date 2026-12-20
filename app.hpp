@@ -15,13 +15,16 @@ Str niceDate(const Str &s){
     return s.substr(6,2)+L"/"+s.substr(4,2)+L"/"+s.substr(0,4)+L"    "+s.substr(9,2)+L"h"+s.substr(11,2);
 }
 const Str exercise[]={L"Microajustes",L"Flicks longos",L"Alvos móveis"};
-enum Page {Home,History,Method,Intro,Break,Arena,Pause,Results,Settings,Picker,Insights};
+enum Page {Home,History,Method,Intro,Break,Arena,Pause,Results,Settings,Picker,Insights,Pros};
 enum Action {None,Start,Resume,Menu,Archive,Info,Audio,Begin,Leave,Again,CopySens,Export,Extend,Previous,Next,EditSens,ClearSens,
     FullMode,QuickMode,OpenSettings,MoreData,ShowResult,BackSettings,ResetVisual,
     DrawPanel=30,ColorPanel,DisplayPanel,Shape=40,Swatch=50,LenLess=60,LenMore,GapLess,GapMore,ThickLess,ThickMore,
     BorderLess,BorderMore,CenterDot,CustomSight,CustomStroke,SampleSight,SampleStroke,
     Enemy=80,CustomEnemy=85,SampleEnemy,DefaultEnemy,Fill=90,Aspect=100,Hud=110,Theme=120,Flash=130,Grid,Glow,
-    PickPixel,ApplyPixel,CancelPixel,PlotPoint=200,Entry=1000};
+    PickPixel,ApplyPixel,CancelPixel,
+    OpenPros=145,ProQuery,ProDpi,ProErase,ProClearDpi,ProReset,ProApply,ProCopy,ProSource,ProPrev,ProNext,
+    ProFilter=160,ProPreset=165,ProSort=170,ProRow=180,PlotPoint=200,Entry=1000};
+#include "profiles.hpp"
 struct Hot {Box area;int action;};
 const Str stageNames[]={L"Exploração",L"Afinação",L"Confirmação"};
 struct InfoFile {Str name;Session data;};
@@ -58,6 +61,7 @@ struct App {
     fs::path data;
     Session s,otherMode;
     Preferences prefs;
+    ProfileBook pros;
     bool quick=false;
     Page settingsReturn=Home;
     int panel=0,samplePart=0;
@@ -112,27 +116,33 @@ struct App {
         sensInput.replace(i,n,insert);anchor=caret=i+(int)insert.size();dirty=true;toastUntil=0;
     }
     void typeChar(wchar_t c){
+        if(page==Pros){if(c>=32&&c!=127&&pros.field)proInsert(Str(1,c));return;}
         if(!editing||page!=Home)return;
         if((c>='0'&&c<='9')||c==L'.'||c==L',')replaceInput(Str(1,c));
         else if(c>=32&&c!=127)message(L"Escreve a sensibilidade com ponto ou vírgula.");
     }
-    void pasteInput(){
-        if(!OpenClipboard(h))return;
+    Str clipboardText(){
+        if(!OpenClipboard(h))return L"";
         HANDLE clip=GetClipboardData(CF_UNICODETEXT);Str val;
         if(clip){
             auto text=(const wchar_t*)GlobalLock(clip);
             if(text){
-                for(size_t i=0;i<min(size_t(32),GlobalSize(clip)/sizeof(wchar_t))&&text[i];++i)val+=text[i];
+                for(size_t i=0;i<min(size_t(80),GlobalSize(clip)/sizeof(wchar_t))&&text[i];++i)val+=text[i];
                 GlobalUnlock(clip);
             }
         }
         CloseClipboard();
         auto first=val.find_first_not_of(L" \r\n\t");
         if(first!=Str::npos)val=val.substr(first,val.find_last_not_of(L" \r\n\t")-first+1);
+        return val;
+    }
+    void pasteInput(){
+        Str val=clipboardText();
         if(val.size()>9||parseSensitivity(val)<=0){message(L"Cola uma sens válida, por exemplo 0,35.");return;}
         replaceInput(val);
     }
     bool fieldKey(int k,bool ctrl,bool shift){
+        if(page==Pros)return proKey(k,ctrl,shift);
         if(page!=Home)return false;
         if(k==VK_TAB){
             if(editing)finishEdit();else editFocus();
@@ -159,6 +169,7 @@ struct App {
     void message(const Str &v){toast=v;toastUntil=now()+2.8;dirty=true;}
     void go(Page p){
         if(editing)finishEdit();
+        if(page==Pros)proFocus(None);
         page=p;hover=0;buttons.clear();dirty=true;toastUntil=0;
         if(!testing)SetCursor(LoadCursor(nullptr,IDC_ARROW));
     }
@@ -168,6 +179,9 @@ struct App {
         data=fs::path(dir)/L"VetorAim";CoTaskMemFree(dir);
         error_code ec;
         if(!fs::exists(data,ec))return;
+        ifstream proDpi(data/L"dpi.txt");int dpi=0;
+        if(proDpi>>dpi&&dpi>=50&&dpi<=100000)pros.dpi=nstr(dpi);
+        pros.savedDpi=pros.dpi;
         ifstream visuals(data/L"visual.txt");prefs.read(visuals);PURPLE=themes[prefs.theme];
         ifstream mode(data/L"modo.txt");int m=0;if(mode>>m)quick=m==1;
         for(bool fast:{false,true}){
@@ -283,6 +297,7 @@ struct App {
         if(a==EditSens){editFocus();return;}
         if(a==ClearSens){resetInput(0);finishEdit();return;}
         if(editing)finishEdit();
+        if(a>=OpenPros&&a<PlotPoint){proAction(a);return;}
         if(a>=Entry&&a-Entry<int(history.size())){selected=a-Entry;go(Results);return;}
         if(a>=BackSettings&&a<Entry){visualAction(a);return;}
         switch(a){
@@ -406,6 +421,11 @@ struct App {
     void settings(Draw&d);
     void insights(Draw&d);
     void picker(Draw&d);
+    void proPage(Draw&d);
+    void proAction(int a);
+    void proFocus(int field);
+    void proInsert(const Str& s);
+    bool proKey(int k,bool ctrl,bool shift);
     void visualAction(int a);
     void pickAt(int px,int py){
         float k=min(width/W,height/H);

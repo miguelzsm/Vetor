@@ -10,6 +10,6 @@ if "%~1"=="test" (
     cl %PARAMS% /O2 /DVERIFY /Fe:TesteVetor.exe %LIBS% || exit /b 1
 ) else (
     rc /nologo vetor.rc || exit /b 1
-    cl %PARAMS% /O2 /Fe:Vetor.exe vetor.res %LIBS% /link /SUBSYSTEM:WINDOWS || exit /b 1
+    cl %PARAMS% /O2 /DNDEBUG /Fe:Vetor.exe vetor.res %LIBS% /link /SUBSYSTEM:WINDOWS || exit /b 1
 )
 

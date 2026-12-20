@@ -1,5 +1,19 @@
 # Vetor · Notas de atualização
 
+## [2.1.0 · Sens dos pros e conversão de DPI](https://github.com/smiguelmonas-wq/Vetor/releases/tag/v2.1.0)
+
+A nova aba **Pros** reúne **546 perfis de VALORANT**, incluindo jogadores em atividade e antigos profissionais. Podes comparar as definições sem sair do Vetor.
+
+- Pesquisa pelo nome do jogador ou da equipa. Filtra por DPI e ordena as colunas de sensibilidade, DPI e eDPI.
+- Seleciona um perfil para ver a sens original, o DPI, o eDPI e a distância estimada para uma volta de 360°.
+- Introduz o DPI do teu rato para calcular a sens equivalente. Podes copiar o resultado ou escolher **Usar na calibração** para preencher a sens inicial do próximo teste.
+- O Vetor guarda o DPI no teu PC. Retomar uma sessão mantém os valores dessa sessão.
+- A consulta dos perfis funciona offline. A ligação **Fonte** de cada perfil abre a página correspondente no navegador.
+
+Os valores foram consultados a **20 de dezembro de 2026** em [ProSettings](https://prosettings.net/lists/valorant/) e [ValDB](https://valdb.gg/pro-settings/). As definições e as equipas podem mudar. A lista incluída nesta versão não se atualiza automaticamente.
+
+---
+
 ## [2.0.0 · Teste rápido, calibração adaptativa e personalização](https://github.com/smiguelmonas-wq/Vetor/releases/tag/v2.0.0)
 
 O Vetor passa a escolher as próximas sensibilidades com base no teu desempenho e na incerteza das medições.
@@ -57,4 +71,4 @@ A primeira versão do Vetor compara sensibilidades de mira sem zoom com o teu pr
 
 ---
 
-**Ficheiros de distribuição** — Em cada lançamento, `Vetor.exe` é a aplicação para Windows x64 e `SHA256SUMS.txt` contém os valores de verificação. Os caminhos locais nas mensagens de diagnóstico foram abreviados nas cópias públicas. O código executável manteve-se igual. A partir da versão 1.1.0 também está disponível o arquivo original `Vetor-Codigo.zip`.
+**Ficheiros de distribuição** — Em cada lançamento, `Vetor.exe` é a aplicação para Windows x64 e `SHA256SUMS.txt` contém os valores de verificação. As versões 1.0.0 a 2.0.0 têm os caminhos locais abreviados nas mensagens de diagnóstico. Desde a 2.1.0, a compilação de distribuição omite essas mensagens. A partir da versão 1.1.0 também está disponível o arquivo `Vetor-Codigo.zip`.

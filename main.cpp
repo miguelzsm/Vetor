@@ -2,7 +2,7 @@
 
 App app;
 ID2D1HwndRenderTarget *rt=nullptr;
-HCURSOR menuCursor(int action){return LoadCursor(nullptr,action==EditSens?IDC_IBEAM:action==PickPixel?IDC_CROSS:action?IDC_HAND:IDC_ARROW);}
+HCURSOR menuCursor(int action){return LoadCursor(nullptr,(action==EditSens||action==ProQuery||action==ProDpi)?IDC_IBEAM:action==PickPixel?IDC_CROSS:action?IDC_HAND:IDC_ARROW);}
 
 bool initGraphics(){
     if(FAILED(CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED)))return false;
@@ -31,7 +31,15 @@ LRESULT CALLBACK WindowProc(HWND hwnd,UINT m,WPARAM wp,LPARAM lp){
         if(LOWORD(lp)==HTCLIENT){SetCursor(app.locked?nullptr:menuCursor(app.hover));return TRUE;}
         break;
     case WM_ACTIVATEAPP:if(!wp){pressed=0;app.pause(L"A app perdeu o foco. A ronda vai recomeçar.");}break;
-    case WM_KILLFOCUS:pressed=0;if(app.editing)app.finishEdit();app.pause();break;
+    case WM_KILLFOCUS:pressed=0;if(app.editing)app.finishEdit();if(app.page==Pros)app.proFocus(None);app.pause();break;
+    case WM_MOUSEWHEEL:
+        if(app.page==Pros){
+            app.pros.wheel+=GET_WHEEL_DELTA_WPARAM(wp);
+            int steps=app.pros.wheel/WHEEL_DELTA;app.pros.wheel%=WHEEL_DELTA;
+            if(steps){app.pros.turn(-steps);app.dirty=true;}
+            return 0;
+        }
+        break;
     case WM_KEYDOWN:
         if(app.page==Picker&&wp>=VK_LEFT&&wp<=VK_DOWN){app.key((int)wp);return 0;}
         if((wp==VK_TAB||wp==VK_RETURN||wp==VK_ESCAPE)&&(lp&(1L<<30)))return 0;
@@ -41,6 +49,7 @@ LRESULT CALLBACK WindowProc(HWND hwnd,UINT m,WPARAM wp,LPARAM lp){
     case WM_LBUTTONDOWN:
         if(!app.locked){
             pressed=app.at(GET_X_LPARAM(lp),GET_Y_LPARAM(lp));
+            if(app.page==Pros&&app.pros.field&&app.pros.field!=pressed)app.proFocus(None);
             if(pressed==PickPixel){app.pickAt(GET_X_LPARAM(lp),GET_Y_LPARAM(lp));pressed=0;}
             else if(pressed==EditSens){
                 if(app.editing){
@@ -78,7 +87,7 @@ LRESULT CALLBACK WindowProc(HWND hwnd,UINT m,WPARAM wp,LPARAM lp){
         app.dirty=true;return 0;
     case WM_ERASEBKGND:return 1;
     case WM_PAINT:ValidateRect(hwnd,nullptr);app.dirty=true;return 0;
-    case WM_DESTROY:if(app.editing)app.finishEdit();app.lock(false);PostQuitMessage(0);return 0;
+    case WM_DESTROY:if(app.editing)app.finishEdit();if(app.page==Pros)app.proFocus(None);app.lock(false);PostQuitMessage(0);return 0;
     }
     return DefWindowProc(hwnd,m,wp,lp);
 }
@@ -102,7 +111,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR,int){
     RECT wanted{0,0,(LONG)round(W*scale),(LONG)round(H*scale)};
     AdjustWindowRectExForDpi(&wanted,WS_OVERLAPPEDWINDOW,FALSE,0,GetDpiForSystem());
     int w=wanted.right-wanted.left,h=wanted.bottom-wanted.top;
-    app.h=CreateWindowExW(0,wc.lpszClassName,L"Vetor 2.0   •   Sensibilidade para VALORANT",WS_OVERLAPPEDWINDOW,
+    app.h=CreateWindowExW(0,wc.lpszClassName,L"Vetor 2.1   •   Sensibilidade para VALORANT",WS_OVERLAPPEDWINDOW,
         (desk.left+desk.right-w)/2,(desk.top+desk.bottom-h)/2,w,h,nullptr,nullptr,instance,nullptr);
     if(!app.h)return 2;
     BOOL dark=TRUE;DwmSetWindowAttribute(app.h,20,&dark,sizeof(dark));
