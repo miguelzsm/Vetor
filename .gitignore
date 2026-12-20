@@ -1,0 +1,15 @@
+*.exe
+!dist/Vetor.exe
+*.obj
+*.res
+*.log
+*.pdb
+*.ilk
+*.zip
+*.csv
+*.vtr
+*.png
+!docs/*.png
+.vs/
+.vscode/
+Thumbs.db
