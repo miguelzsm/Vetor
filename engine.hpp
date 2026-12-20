@@ -102,10 +102,17 @@ struct Report {
     bool reliable=false,boundary=false,usable=false;
     Stats a,b,detail[3];
 };
+#include "optimizer.hpp"
 
 struct Session {
     uint32_t seed=0;
     int baseline=0;
+    bool quick=false,classic=false;
+    int aspect=0;
+    int first()const{return quick?3:FIRST;}
+    int last()const{return quick?6:LAST;}
+    int total()const{return quick?10:TOTAL;}
+    int maximum()const{return total()+16;}
     vector<double> reaches;
     vector<Block> plan;
     int done=0;
@@ -115,9 +122,10 @@ struct Session {
         return sequence[i]*((seed&1)?1:-1);
     }
     bool acceptReach(double dx,double dy){
+        if(dx==0||!isfinite(dx)||!isfinite(dy)||reaches.size()>=BASE)return false;
         double x=reachAngle((int)reaches.size());
         if(x*dx<=0 || abs(dx)<24 || abs(dy)>abs(dx)*.85 || abs(dx)>70000)return false;
-        reaches.push_back(1000.*x/(YAW*dx));
+        reaches.push_back(1000.*abs(x)/(YAW*max(24.,abs(dx))));
         if(reaches.size()==BASE)coarse();
         return true;
     }
@@ -164,10 +172,21 @@ struct Session {
         mt19937 rng(seed+12347u*p);
         shuffle(choices.begin(),choices.end(),rng);
         for(int s:choices)plan.push_back({s,p,{}});
+        if(quick)return;
         reverse(choices.begin(),choices.end());
         for(int s:choices)plan.push_back({s,p+1,{}});
     }
     void coarse(){
+        if(quick){
+            int a=baseline?baseline:rounded(clamp(median(reaches),25.,2200.));
+            double multiplier=baseline?1.26:1.55;
+            vector<int> v{a};
+            for(int j=1;v.size()<3;j++)for(int dir:{-1,1}){
+                int b=rounded(a*pow(multiplier,j*dir));
+                if(v.size()<3&&find(v.begin(),v.end(),b)==v.end())v.push_back(b);
+            }
+            mirrored(v,1);return;
+        }
         if(baseline){
             // Include the user's exact setting twice, even near a supported limit.
             vector<int> choices{baseline};
@@ -187,6 +206,11 @@ struct Session {
         mirrored(choices,1);
     }
     void refine(bool fine){
+        if(!classic){
+            ResponseCurve model(plan,done,baseline!=0);
+            mirrored(model.propose(ranking(0,done),fine,quick),fine?5:3);
+            return;
+        }
         auto r=ranking(fine?FIRST:0,done);int a=r[0];
         int lo=MAX_S,hi=MIN_S;
         for(auto &b:plan){lo=min(lo,b.sens);hi=max(hi,b.sens);}
@@ -204,12 +228,18 @@ struct Session {
         mirrored(choices,fine?5:3);
     }
     void verify(){
-        auto r=ranking(MID,LAST);
-        int a=r[0],b=r[1];
-        // AB BA BA AB: equal exposure early and late. Fresh targets per pair.
-        int n=(int(plan.size())-LAST)/2;
+        int n=(int(plan.size())-last())/2;
+        int a,b;
+        if(n==0){
+            auto r=ranking(classic?MID:0,last());
+            if(!classic)ResponseCurve(plan,last(),baseline!=0).sortByMean(r);
+            a=r[0];b=r[1];
+        }else{
+            a=plan[last()].sens;b=plan[last()+1].sens;
+        }
+        // AB BA BA AB, or AB BA for a first quick comparison. Always keep the same finalists.
         if((seed+n/4)&1)swap(a,b);
-        for(int k=0;k<4;k++){
+        for(int k=0;k<(quick&&!n?2:4);k++){
             bool flip=k==1||k==2;
             plan.push_back({flip?b:a,7+n+k,{}});plan.push_back({flip?a:b,7+n+k,{}});
         }
@@ -217,18 +247,18 @@ struct Session {
     void commit(vector<Shot> shots){
         assert(shots.size()==PER);
         plan[done++].shots=std::move(shots);
-        if(done==FIRST)refine(false);
-        if(done==MID)refine(true);
-        if(done==LAST)verify();
+        if(done==first())refine(false);
+        else if(!quick&&done==MID)refine(true);
+        else if(done==last())verify();
     }
     Report report()const{
         Report out;
-        auto r=ranking(LAST,done);
+        auto r=ranking(last(),done);
         out.best=r[0];out.other=r[1];
-        out.a=measure(r[0],LAST,done);out.b=measure(r[1],LAST,done);
-        for(int k=0;k<3;k++)out.detail[k]=measure(r[0],LAST,done,k);
+        out.a=measure(r[0],last(),done);out.b=measure(r[1],last(),done);
+        for(int k=0;k<3;k++)out.detail[k]=measure(r[0],last(),done,k);
         vector<double> diff;
-        for(int j=LAST;j<done;j+=2){
+        for(int j=last();j<done;j+=2){
             double d=(plan[j].value()-plan[j+1].value())*(plan[j].sens==r[0]?1:-1);
             diff.push_back(d);out.wins+=d>0;
         }
@@ -236,17 +266,19 @@ struct Session {
         double ss=0;
         for(auto d:diff)ss+=pow(d-out.gap,2);
         // Descriptive paired variability guard, not a population confidence claim.
-        out.uncertainty=(out.pairs==4?3.182:out.pairs==8?2.365:2.201)*sqrt(ss/(out.pairs*(out.pairs-1)));
+        double critical=out.pairs==2?12.706:out.pairs==4?3.182:out.pairs==6?2.571:
+                        out.pairs==8?2.365:out.pairs==10?2.262:2.201;
+        out.uncertainty=critical*sqrt(ss/(out.pairs*(out.pairs-1)));
         int mn=MAX_S,mx=MIN_S;
         for(auto &p:plan){mn=min(mn,p.sens);mx=max(mx,p.sens);}
         out.boundary=out.best==mn||out.best==mx;
-        out.usable=out.a.rate()>=20 && out.a.hits>=10;
-        out.reliable=out.usable && !out.boundary && out.gap>max(1.5,out.uncertainty) && out.wins*4>=out.pairs*3;
+        out.usable=out.a.rate()>=20 && out.a.hits>=(quick?6:10);
+        out.reliable=!quick && out.usable && !out.boundary && out.gap>max(1.5,out.uncertainty) && out.wins*4>=out.pairs*3;
         return out;
     }
-    bool complete()const{return done>=TOTAL&&done==int(plan.size());}
+    bool complete()const{return done>=total()&&done==int(plan.size());}
     string save()const{
-        ostringstream s;s<<setprecision(16)<<"VETOR4 "<<seed<<" "<<reaches.size()<<" "<<done<<" "<<plan.size()<<" "<<baseline<<"\n";
+        ostringstream s;s<<setprecision(16)<<"VETOR5 "<<seed<<" "<<reaches.size()<<" "<<done<<" "<<plan.size()<<" "<<baseline<<" "<<quick<<" "<<classic<<" "<<aspect<<"\n";
         for(auto d:reaches)s<<d<<" ";
         s<<"\n";
         for(auto &p:plan){
@@ -258,12 +290,17 @@ struct Session {
     static bool read(istream &f,Session &dest){
         Session v;string key;int n,blocks;
         if(!(f>>key>>v.seed>>n>>v.done>>blocks)||v.done<0||v.done>blocks)return false;
-        if(key=="VETOR4"){
+        if(key=="VETOR4"||key=="VETOR5"){
             if(!(f>>v.baseline)||(v.baseline&&(v.baseline<MIN_S||v.baseline>MAX_S)))return false;
         }else if(key!="VETOR3")return false;
+        if(key=="VETOR5"){
+            if(!(f>>v.quick>>v.classic>>v.aspect)||(v.quick&&v.classic)||v.aspect<0||v.aspect>2)return false;
+        }else v.classic=true;
         if(n!=(v.baseline?0:BASE))return false;
-        if(blocks!=(v.done<FIRST?FIRST:v.done<MID?MID:v.done<LAST?LAST:blocks)||
-           (v.done>=LAST&&(blocks<TOTAL||blocks>MAX_BLOCKS||(blocks-TOTAL)%8||blocks-v.done>8)))return false;
+        int first=v.first(),last=v.last(),total=v.total();
+        if(v.done<last){
+            if(blocks!=(v.done<first?first:!v.quick&&v.done<MID?MID:last))return false;
+        }else if(blocks<total||blocks>v.maximum()||(blocks-total)%8||blocks-v.done>8)return false;
         for(int i=0;i<n;++i){double x;if(!(f>>x)||!(x>0&&x<1e6))return false;v.reaches.push_back(x);}
         for(int i=0;i<blocks;++i){
             Block p;
@@ -276,11 +313,12 @@ struct Session {
             }
             v.plan.push_back(p);
         }
-        if(v.ranking(0,FIRST).size()!=5 || (blocks>=MID&&v.ranking(FIRST,MID).size()!=3)||
-           (blocks>=LAST&&v.ranking(MID,LAST).size()!=3)||
-           (blocks>=TOTAL&&v.ranking(LAST,blocks).size()!=2))return false;
-        if(v.baseline&&count_if(v.plan.begin(),v.plan.begin()+FIRST,[&](auto &b){return b.sens==v.baseline;})!=2)return false;
-        for(int i=LAST;i<blocks;i+=2)if(v.plan[i].sens==v.plan[i+1].sens)return false;
+        int end=v.quick?last:MID;
+        if(v.ranking(0,first).size()!=(v.quick?3:5) || (blocks>=end&&v.ranking(first,end).size()!=3)||
+           (!v.quick&&blocks>=last&&v.ranking(MID,last).size()!=3)||
+           (blocks>=total&&v.ranking(last,blocks).size()!=2))return false;
+        if(v.baseline&&count_if(v.plan.begin(),v.plan.begin()+first,[&](auto &b){return b.sens==v.baseline;})!=(v.quick?1:2))return false;
+        for(int i=last;i<blocks;i+=2)if(v.plan[i].sens==v.plan[i+1].sens||v.plan[i].pattern!=v.plan[i+1].pattern)return false;
         dest=std::move(v);return true;
     }
 };

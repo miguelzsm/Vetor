@@ -2,7 +2,7 @@
 
 App app;
 ID2D1HwndRenderTarget *rt=nullptr;
-HCURSOR menuCursor(int action){return LoadCursor(nullptr,action==EditSens?IDC_IBEAM:action?IDC_HAND:IDC_ARROW);}
+HCURSOR menuCursor(int action){return LoadCursor(nullptr,action==EditSens?IDC_IBEAM:action==PickPixel?IDC_CROSS:action?IDC_HAND:IDC_ARROW);}
 
 bool initGraphics(){
     if(FAILED(CoInitializeEx(nullptr,COINIT_APARTMENTTHREADED)))return false;
@@ -33,6 +33,7 @@ LRESULT CALLBACK WindowProc(HWND hwnd,UINT m,WPARAM wp,LPARAM lp){
     case WM_ACTIVATEAPP:if(!wp){pressed=0;app.pause(L"A app perdeu o foco. A ronda vai recomeçar.");}break;
     case WM_KILLFOCUS:pressed=0;if(app.editing)app.finishEdit();app.pause();break;
     case WM_KEYDOWN:
+        if(app.page==Picker&&wp>=VK_LEFT&&wp<=VK_DOWN){app.key((int)wp);return 0;}
         if((wp==VK_TAB||wp==VK_RETURN||wp==VK_ESCAPE)&&(lp&(1L<<30)))return 0;
         if(!app.fieldKey((int)wp,GetKeyState(VK_CONTROL)<0,GetKeyState(VK_SHIFT)<0)&&!(lp&(1L<<30)))app.key((int)wp);
         return 0;
@@ -40,7 +41,8 @@ LRESULT CALLBACK WindowProc(HWND hwnd,UINT m,WPARAM wp,LPARAM lp){
     case WM_LBUTTONDOWN:
         if(!app.locked){
             pressed=app.at(GET_X_LPARAM(lp),GET_Y_LPARAM(lp));
-            if(pressed==EditSens){
+            if(pressed==PickPixel){app.pickAt(GET_X_LPARAM(lp),GET_Y_LPARAM(lp));pressed=0;}
+            else if(pressed==EditSens){
                 if(app.editing){
                     float k=min(app.width/W,app.height/H);
                     float x=(GET_X_LPARAM(lp)-(app.width-W*k)*.5f)/k;
@@ -59,6 +61,7 @@ LRESULT CALLBACK WindowProc(HWND hwnd,UINT m,WPARAM wp,LPARAM lp){
     case WM_MOUSEMOVE:{
         if(app.locked)return 0;
         int a=app.at(GET_X_LPARAM(lp),GET_Y_LPARAM(lp));
+        if(a==PickPixel&&(wp&MK_LBUTTON))app.pickAt(GET_X_LPARAM(lp),GET_Y_LPARAM(lp));
         if(a!=app.hover){app.hover=a;SetCursor(menuCursor(a));app.dirty=true;}
         return 0;
     }
@@ -99,7 +102,7 @@ int WINAPI wWinMain(HINSTANCE instance,HINSTANCE,LPWSTR,int){
     RECT wanted{0,0,(LONG)round(W*scale),(LONG)round(H*scale)};
     AdjustWindowRectExForDpi(&wanted,WS_OVERLAPPEDWINDOW,FALSE,0,GetDpiForSystem());
     int w=wanted.right-wanted.left,h=wanted.bottom-wanted.top;
-    app.h=CreateWindowExW(0,wc.lpszClassName,L"Vetor   •   Sensibilidade para VALORANT",WS_OVERLAPPEDWINDOW,
+    app.h=CreateWindowExW(0,wc.lpszClassName,L"Vetor 2.0   •   Sensibilidade para VALORANT",WS_OVERLAPPEDWINDOW,
         (desk.left+desk.right-w)/2,(desk.top+desk.bottom-h)/2,w,h,nullptr,nullptr,instance,nullptr);
     if(!app.h)return 2;
     BOOL dark=TRUE;DwmSetWindowAttribute(app.h,20,&dark,sizeof(dark));

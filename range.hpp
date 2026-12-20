@@ -1,17 +1,21 @@
 #pragma once
+#include "settings.hpp"
 #include "ui.hpp"
 
 void App::step(Draw &d){
     bool first=page==Intro||(page==Pause&&reference);
     int startSens=page==Intro?entered():s.baseline;
     bool paused=page==Pause;
+    bool shortMode=page==Intro?quick:s.quick;
     bool initial=s.done==0 && !first;
     int index=phase();
     d.halo(580,258,525,423,0x513594,.2f);
     d.symbol(50,37,.79);d.txt(91,26,118,47,L"VETOR",25,INK,700,0,2);
     button(d,Leave,924,29,186,43,(first&&page==Intro)?L"Voltar":L"Sair para o menu");
+    button(d,OpenSettings,763,29,146,43,L"Definições");
+    if(shortMode)d.middle(105,L"TESTE RÁPIDO   /   MENOR PRECISÃO",15,HOT,650);
     Str stage=stageNames[index];
-    if(index==1)stage+=s.done<MID?L" inicial":L" fina";
+    if(index==1&&!shortMode)stage+=s.done<MID?L" inicial":L" fina";
     d.middle(146,first?L"ANTES DO TESTE":L"FASE  "+nstr(index+1)+L"   /   3     •     "+stage,16,PURPLE,650);
     Str title=paused?L"Em pausa":first?(startSens?L"Aquece com a tua sens":L"Oito movimentos naturais"):initial?L"Agora, acerta nos alvos":L"Ronda "+nn(s.done+1)+L" de "+nstr(total());
     d.middle(208,title,43,INK,700);
@@ -19,7 +23,7 @@ void App::step(Draw &d){
         d.middle(306,sensText(startSens),58,PURPLE,700);
         d.middle(380,L"Move o rato para alinhar a mira com o alvo e clica uma vez.",19,INK,550);
         d.middle(421,L"Os oito alvos de aquecimento usam a tua sens e não valem pontos.",18,MUTED);
-        d.middle(463,L"Depois testas esse valor e mais quatro, por ordem aleatória.",17,MUTED);
+        d.middle(463,shortMode?L"Depois testas esse valor e mais dois, por ordem aleatória.":L"Depois testas esse valor e mais quatro, por ordem aleatória.",17,MUTED);
     }else if(first){
         d.line(443,313,719,313,0x44385f);
         d.ring(468,313,22,PURPLE,1.3,.65);d.plus(468,313,10,MINT,2);
@@ -31,7 +35,14 @@ void App::step(Draw &d){
     }else{
         float each=650.f/total();
         for(int j=0;j<total();++j)d.rect(255+j*each,284,each-4,7,j<s.done?PURPLE:j==s.done?INK:0x363448,1,3);
-        d.middle(349,initial?L"A mira continua ao centro. Move o rato para trazer o alvo até à mira.":L"Centra o rato no tapete. A sensibilidade pode mudar nesta ronda.",19,INK,550);
+        Str tip=initial?L"Move o rato para trazer o alvo até à mira.":L"Centra o rato no tapete. A sensibilidade pode mudar nesta ronda.";
+        if(!s.classic&&!paused&&(s.done==s.first()||(!s.quick&&s.done==MID))){
+            int repeats=0;
+            for(int j=0;j<3;j++)if(s.measure(s.plan[s.done+j].sens,0,s.done).count)repeats++;
+            tip=repeats>1?L"Os resultados estão próximos. Vamos voltar a testar dois valores.":L"Vamos repetir uma sens promissora e testar dois valores próximos.";
+        }
+        if(s.done==s.last())tip=L"Dois finalistas. A partir daqui, cada par usa alvos de dificuldade igual.";
+        d.middle(349,tip,19,INK,550);
         d.middle(388,L"Clica uma vez por alvo. Tenta acertar o mais depressa possível.",19,INK,550);
         d.middle(433,L"2 disparos de adaptação    +    12 disparos pontuados",17,PURPLE,600);
         if(!paused&&s.done>0){
@@ -45,13 +56,14 @@ void App::step(Draw &d){
     d.middle(663,L"ESPAÇO  para começar      /      ESC  para pausar",15,DIM,500);
 }
 
-void trainingRoom(Draw&d,const Camera& cam,float w,float h,float f){
+void trainingRoom(Draw&d,const Camera& cam,float w,float h,float f,bool grid){
     float cx=w*.5,cy=h*.5;
     float horizon=cy-tanf(cam.pitch*RAD)*f;
     // Rotation about a fixed viewpoint. Draw the floor and walls with the same projection as the targets.
     d.rect(0,0,w,h,0x171724);
     d.grad(0,horizon-1.42f*f,w,1.43f*f,0x121323,0x474165);
     d.grad(0,horizon,w,1.37f*f,0x302e49,0x11131d);
+    if(!grid)return;
     d.clip(0,0,w,h);
     auto segment=[&](Vec p,Vec q,Col col,float opacity,float width=1.f){
         auto a=cam.view(p),b=cam.view(q);
@@ -82,13 +94,12 @@ void trainingRoom(Draw&d,const Camera& cam,float w,float h,float f){
     d.pop();
 }
 void App::range(Draw&d,double t){
-    float w=width,h=height,cx=w/2,cy=h/2;
-    float k=min(w/W,h/H),vw=min(w,h*16.f/9.f),vh=vw*9.f/16.f;
-    float f=vw/2/tanf(FOV*.5*RAD),u=vw/1920.f;
+    float w=width,h=height,k=min(w/W,h/H);
+    Viewport view(w,h,s.aspect);
+    float vw=view.w,vh=view.h,cx=vw/2,cy=vh/2,f=view.f,u=view.scale;
     auto r=d.r;
-    r->SetTransform(Matrix3x2F::Translation(cx-vw/2,cy-vh/2));
-    d.clip(0,0,vw,vh);trainingRoom(d,cam,vw,vh,f);d.pop();
-    r->SetTransform(Matrix3x2F::Identity());
+    r->SetTransform(Matrix3x2F::Scale(view.sx,view.sy)*Matrix3x2F::Translation(w/2-cx*view.sx,h/2-cy*view.sy));
+    d.clip(0,0,vw,vh);trainingRoom(d,cam,vw,vh,f,prefs.grid!=0);
     if(showing){
         seenTime=max(0.,t-appeared);
         auto p=cam.view(where(seenTime));
@@ -100,12 +111,12 @@ void App::range(Draw&d,double t){
             d.poly({{x+sx*12*k,y+sy*12*k},{x-(sx*4+sy*6)*k,y-(sy*4-sx*6)*k},{x-(sx*4-sy*6)*k,y-(sy*4+sx*6)*k}},HOT);
         }else{
             float rr=f*tanf(radius*RAD)/float(p.z);
-            d.target(px,py,rr,0xff6759);
+            prefs.target(d,px,py,rr,u);
             lastX=px;lastY=py;
         }
     }
     bool flash=!showing&&feedback>0&&t-feedback<.25;
-    if(flash){
+    if(flash&&prefs.flash){
         float v=(t-feedback)/.25f;
         float x=blind()?lastX:cx,y=blind()?lastY:cy;
         Col c=lastGood?MINT:HOT;
@@ -114,15 +125,8 @@ void App::range(Draw&d,double t){
             d.line(x+i*l,y+j*l,x+i*(l+6*u),y+j*(l+6*u),c,max(1.6f,2*u),1-v);
         }
     }
-    // Static centre crosshair. The camera, rather than a 2D pointer, rotates.
-    float g=max(2.f,2.6f*u),arm=max(5.f,7*u),thick=max(1.3f,1.8f*u);
-    for(int b:{0,1})for(int j:{-1,1}){
-        Col c=b?0x75ffdd:0x0b121e;
-        float q=b?thick:thick+2;
-        d.line(cx+j*(g-(1-b)),cy,cx+j*(arm+(1-b)),cy,c,q);
-        d.line(cx,cy+j*(g-(1-b)),cx,cy+j*(arm+(1-b)),c,q);
-    }
-    r->SetTransform(Matrix3x2F::Scale(k,k)*Matrix3x2F::Translation(cx-k*W/2,cy-k*H/2));
+    prefs.crosshair(d,cx,cy,u);d.pop();
+    r->SetTransform(Matrix3x2F::Scale(k,k)*Matrix3x2F::Translation((w-k*W)/2,(h-k*H)/2));
     int progress=reference?pos:min(PER,max(0,pos-TRAIN));
     int count=reference?BASE:PER;
     bool warm=!reference&&pos<TRAIN;
@@ -130,14 +134,16 @@ void App::range(Draw&d,double t){
     if(reference)label=blind()?L"Movimento livre":L"Sens   "+sensText(s.baseline);
     else if(warm)label=L"Adaptação";
     else label=exercise[set[min(pos,TRAIN+PER-1)].type];
-    d.txt(36,21,380,36,reference?(blind()?L"Calibração inicial":L"Aquecimento"):L"Ronda "+nn(s.done+1)+L" / "+nstr(total()),19,INK,650);
-    d.txt(36,57,385,29,label,16,PURPLE,550);
+    if(!prefs.hud||reference){
+        d.txt(36,21,380,36,reference?(blind()?L"Calibração inicial":L"Aquecimento"):L"Ronda "+nn(s.done+1)+L" / "+nstr(total()),19,INK,650);
+        d.txt(36,57,385,29,label,16,PURPLE,550);
+        d.txt(920,24,201,34,L"ESC    Pausa",16,MUTED,550,2);
+    }
     int parts=warm?TRAIN:count;
-    for(int i=0;i<parts;++i){
+    if(prefs.hud!=2||reference)for(int i=0;i<parts;++i){
         float x=580-12*parts+i*24;
         d.rect(x,40,19,5,i<(warm?pos:progress)?MINT:i==(warm?pos:progress)?WHITE:0x625e7c,1,2);
     }
-    d.txt(920,24,201,34,L"ESC    Pausa",16,MUTED,550,2);
     if(!showing&&feedback==0){
         d.middle(300,L"Prepara-te",28,INK,650);
         d.middle(438,blind()?L"Faz um movimento natural e clica. A mira fica fixa.":L"Traz o alvo até à mira com o rato e clica.",18,MUTED);
@@ -150,7 +156,7 @@ void App::range(Draw&d,double t){
     }else{
         if(feedback==0||warm||(!showing&&pos==TRAIN))
             d.middle(663,L"Adaptação    /    Os dois primeiros disparos não contam.",16,MUTED);
-        else if(showing&&seenTime>1.3)d.middle(664,L"Um clique por alvo",16,MUTED);
+        else if(!prefs.hud&&showing&&seenTime>1.3)d.middle(664,L"Um clique por alvo",16,MUTED);
     }
 }
 
@@ -161,12 +167,15 @@ void App::paint(ID2D1RenderTarget* rt,double t){
     Draw d(rt);
     if(!d.b)return;
     rt->SetTransform(Matrix3x2F::Scale(k,k)*Matrix3x2F::Translation((width-k*W)*.5f,(height-k*H)*.5f));
-    if(page<=Method||page==Results)nav(d);
+    if(page<=Method||page==Results||page==Insights||(page==Settings&&!screen))nav(d);
     switch(page){
     case Home:home(d);break;
     case History:archive(d);break;
     case Method:method(d);break;
     case Results:result(d);break;
+    case Settings:settings(d);break;
+    case Picker:picker(d);break;
+    case Insights:insights(d);break;
     case Arena:range(d,t);break;
     default:step(d);
     }

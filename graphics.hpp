@@ -26,7 +26,8 @@ using Box=D2D1_RECT_F;
 using Str=wstring;
 using Col=unsigned;
 const Col BACK=0x0e0e14, PANEL=0x191920, EDGE=0x2d2c37, INK=0xf6f5fa, MUTED=0xb6b5c5,
-    DIM=0x9593a8, PURPLE=0xb39aff, MINT=0x74e5be, HOT=0xff7867, WHITE=0xffffff;
+    DIM=0x9593a8, MINT=0x74e5be, HOT=0xff7867, WHITE=0xffffff;
+inline Col PURPLE=0xb39aff;
 constexpr float W=1160,H=740;
 Str nstr(int n){return to_wstring(n);}
 Str nn(int n){return (n<10?L"0":L"")+nstr(n);}

@@ -1,5 +1,6 @@
 #pragma once
 #include "art.hpp"
+#include "options.hpp"
 
 double now(){
     static long long hz=[](){LARGE_INTEGER i;QueryPerformanceFrequency(&i);return i.QuadPart;}();
@@ -14,8 +15,13 @@ Str niceDate(const Str &s){
     return s.substr(6,2)+L"/"+s.substr(4,2)+L"/"+s.substr(0,4)+L"    "+s.substr(9,2)+L"h"+s.substr(11,2);
 }
 const Str exercise[]={L"Microajustes",L"Flicks longos",L"Alvos móveis"};
-enum Page {Home,History,Method,Intro,Break,Arena,Pause,Results};
-enum Action {None,Start,Resume,Menu,Archive,Info,Audio,Begin,Leave,Again,CopySens,Export,Extend,Previous,Next,EditSens,ClearSens,Entry=100};
+enum Page {Home,History,Method,Intro,Break,Arena,Pause,Results,Settings,Picker,Insights};
+enum Action {None,Start,Resume,Menu,Archive,Info,Audio,Begin,Leave,Again,CopySens,Export,Extend,Previous,Next,EditSens,ClearSens,
+    FullMode,QuickMode,OpenSettings,MoreData,ShowResult,BackSettings,ResetVisual,
+    DrawPanel=30,ColorPanel,DisplayPanel,Shape=40,Swatch=50,LenLess=60,LenMore,GapLess,GapMore,ThickLess,ThickMore,
+    BorderLess,BorderMore,CenterDot,CustomSight,CustomStroke,SampleSight,SampleStroke,
+    Enemy=80,CustomEnemy=85,SampleEnemy,DefaultEnemy,Fill=90,Aspect=100,Hud=110,Theme=120,Flash=130,Grid,Glow,
+    PickPixel,ApplyPixel,CancelPixel,PlotPoint=200,Entry=1000};
 struct Hot {Box area;int action;};
 const Str stageNames[]={L"Exploração",L"Afinação",L"Confirmação"};
 struct InfoFile {Str name;Session data;};
@@ -50,7 +56,12 @@ struct App {
     vector<Hot> buttons;
     vector<InfoFile> history;
     fs::path data;
-    Session s;
+    Session s,otherMode;
+    Preferences prefs;
+    bool quick=false;
+    Page settingsReturn=Home;
+    int panel=0,samplePart=0;
+    SampleImage sample;
     Str sensInput;
     int savedSens=0,caret=0,anchor=0;
     bool editing=false;
@@ -64,10 +75,18 @@ struct App {
     double appeared=0,ready=0,feedback=0,prevFrame=0,seenTime=0;
     Str feedbackLabel;
     float lastX=0,lastY=0;
-    int phase()const{return s.done<FIRST?0:s.done<LAST?1:2;}
-    int total()const{return max(TOTAL,int(s.plan.size()));}
+    int phase()const{return s.done<s.first()?0:s.done<s.last()?1:2;}
+    int total()const{return max(s.total(),int(s.plan.size()));}
     int value()const{return s.plan.at(s.done).sens;}
     bool resume()const{return !s.plan.empty()&&!s.complete();}
+    bool pending(bool isQuick)const{
+        const auto &v=isQuick==quick?s:otherMode;
+        return !v.plan.empty()&&!v.complete();
+    }
+    void setMode(bool shorter){
+        if(quick!=shorter){swap(s,otherMode);quick=shorter;}
+        dirty=true;writeData(L"modo.txt",quick?"1":"0");
+    }
     bool blind()const{return reference&&!s.baseline;}
     int entered()const{return parseSensitivity(sensInput);}
     void editFocus(){
@@ -149,8 +168,12 @@ struct App {
         data=fs::path(dir)/L"VetorAim";CoTaskMemFree(dir);
         error_code ec;
         if(!fs::exists(data,ec))return;
-        ifstream pending(data/L"atual.dat");Session temp;
-        if(Session::read(pending,temp)&&!temp.complete())s=temp;
+        ifstream visuals(data/L"visual.txt");prefs.read(visuals);PURPLE=themes[prefs.theme];
+        ifstream mode(data/L"modo.txt");int m=0;if(mode>>m)quick=m==1;
+        for(bool fast:{false,true}){
+            ifstream file(data/(fast?L"rapido.dat":L"atual.dat"));Session temp;
+            if(Session::read(file,temp)&&temp.quick==fast&&!temp.complete())(quick==fast?s:otherMode)=std::move(temp);
+        }
         ifstream settings(data/L"som.txt");int vol=1;if(settings>>vol)audio=vol!=0;
         ifstream pref(data/L"sens.txt");int initial=0;
         if(pref>>initial&&initial>=MIN_S&&initial<=MAX_S){savedSens=initial;resetInput(initial);}
@@ -171,7 +194,7 @@ struct App {
         return out&&MoveFileExW(tmp.c_str(),file.c_str(),MOVEFILE_REPLACE_EXISTING|MOVEFILE_WRITE_THROUGH);
     }
     void save(){
-        ioFailed=!writeData(L"atual.dat",s.save());
+        ioFailed=!writeData(s.quick?L"rapido.dat":L"atual.dat",s.save());
         if(s.complete()){
             history.insert(history.begin(),{localDate(),s});selected=0;pageNumber=0;
             if(!writeData(history[0].name+L".vtr",s.save()))ioFailed=true;
@@ -196,14 +219,17 @@ struct App {
         dialog.lpstrFilter=L"CSV (*.csv)\0*.csv\0\0";dialog.lpstrFile=file;dialog.nMaxFile=MAX_PATH;
         dialog.lpstrDefExt=L"csv";dialog.Flags=OFN_OVERWRITEPROMPT|OFN_NOCHANGEDIR|OFN_PATHMUSTEXIST;
         if(!GetSaveFileNameW(&dialog))return;
-        ofstream f(fs::path(file),ios::binary);f<<"\xEF\xBB\xBF" "ronda;fase;sens;teste;tempo_ms;acerto;erro_graus;raio_graus;pontos;padrao\r\n";
+        ofstream f(fs::path(file),ios::binary);f<<"\xEF\xBB\xBF" "ronda;fase;sens;teste;tempo_ms;acerto;erro_graus;raio_graus;pontos;padrao;modo;formato;sens_inicial\r\n";
         auto dec=[](double d){string x=to_string(d);replace(x.begin(),x.end(),'.',',');return x;};
         int i=0;
         for(auto &b:current.data.plan){
             for(auto &z:b.shots){
-                f<<i+1<<";"<<(i<FIRST?"exploracao":i<LAST?"afinacao":"confirmacao")<<";"<<dec(b.sens*.001)
+                f<<i+1<<";"<<(i<current.data.first()?"exploracao":i<current.data.last()?"afinacao":"confirmacao")<<";"<<dec(b.sens*.001)
                  <<";"<<(z.type==0?"micro":z.type==1?"flick":"movel")<<";"<<z.ms<<";"<<z.hit()<<";"
-                 <<dec(z.error)<<";"<<dec(z.radius)<<";"<<dec(z.score())<<";"<<b.pattern<<"\r\n";
+                 <<dec(z.error)<<";"<<dec(z.radius)<<";"<<dec(z.score())<<";"<<b.pattern<<";"
+                 <<(current.data.quick?"rapido":current.data.classic?"original":"completo")<<";"
+                 <<(current.data.aspect==1?"16x10 esticado":current.data.aspect==2?"4x3 esticado":"16x9")<<";"
+                 <<(current.data.baseline?dec(current.data.baseline*.001):"auto")<<"\r\n";
             }
             ++i;
         }
@@ -253,11 +279,17 @@ struct App {
         go(Arena);lock(true);
     }
     void action(int a){
+        if(a>=PlotPoint&&a<Entry)return;
         if(a==EditSens){editFocus();return;}
         if(a==ClearSens){resetInput(0);finishEdit();return;}
         if(editing)finishEdit();
         if(a>=Entry&&a-Entry<int(history.size())){selected=a-Entry;go(Results);return;}
+        if(a>=BackSettings&&a<Entry){visualAction(a);return;}
         switch(a){
+        case QuickMode:case FullMode:setMode(a==QuickMode);break;
+        case OpenSettings:if(page!=Settings){settingsReturn=page;go(Settings);}break;
+        case MoreData:go(Insights);break;
+        case ShowResult:go(Results);break;
         case Audio:audio=!audio;if(audio&&!testing)tone(true);writeData(L"som.txt",audio?"1":"0");dirty=true;break;
         case Menu:case Leave:go(Home);lock(false);full(false);break;
         case Archive:pageNumber=0;go(History);break;
@@ -270,21 +302,30 @@ struct App {
             go(Intro);full(true);break;
         case Resume:go(Break);full(true);break;
         case Begin:
-            if(page==Intro){s=Session{};s.baseline=entered();s.seed=uint32_t(GetTickCount64()^uint64_t(now()*1e6));}
+            if(page==Intro){s=Session{};s.baseline=entered();s.quick=quick;s.aspect=prefs.aspect;s.seed=uint32_t(GetTickCount64()^uint64_t(now()*1e6));}
             startBlock(now());break;
         case CopySens:copy(history.at(selected).data.report().best);break;
         case Export:exportCsv();break;
         case Extend:
-            if(selected<0||resume()||history.at(selected).data.done>=MAX_BLOCKS)break;
+            if(selected<0||pending(history.at(selected).data.quick)||history.at(selected).data.done>=history.at(selected).data.maximum())break;
+            setMode(history.at(selected).data.quick);
             s=history.at(selected).data;s.verify();save();go(Break);full(true);break;
         case Previous:pageNumber=max(0,pageNumber-1);dirty=true;break;
         case Next:if((pageNumber+1)*6<int(history.size()))pageNumber++;dirty=true;break;
         }
     }
     void key(int k){
+        if(page==Picker){
+            if(k==VK_ESCAPE)action(CancelPixel);
+            else if(k==VK_RETURN)action(ApplyPixel);
+            else {sample.nudge((k==VK_RIGHT)-(k==VK_LEFT),(k==VK_DOWN)-(k==VK_UP));dirty=true;}
+            return;
+        }
         if(k==VK_ESCAPE){
             if(page==Arena)pause();
             else if(page==Pause)action(Begin);
+            else if(page==Settings)action(BackSettings);
+            else if(page==Insights)action(ShowResult);
             else if(page==Results)action(Archive);
             else if(page!=Home)action(Leave);
         }else if(k=='M'&&page!=Arena)action(Audio);
@@ -362,6 +403,14 @@ struct App {
     void method(Draw&d);
     void archive(Draw&d);
     void result(Draw&d);
+    void settings(Draw&d);
+    void insights(Draw&d);
+    void picker(Draw&d);
+    void visualAction(int a);
+    void pickAt(int px,int py){
+        float k=min(width/W,height/H);
+        sample.point((px-(width-W*k)*.5f)/k,(py-(height-H*k)*.5f)/k);dirty=true;
+    }
     void step(Draw&d);
     void range(Draw&d,double t);
     void paint(ID2D1RenderTarget* rt,double t);

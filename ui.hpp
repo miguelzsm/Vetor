@@ -20,8 +20,9 @@ void App::nav(Draw&d){
         buttons.push_back({box(x,9,w,65),a});
     };
     tab(Menu,235,112,L"Calibração",page==Home);
-    tab(Archive,371,91,L"Histórico",page==History||page==Results);
+    tab(Archive,371,91,L"Histórico",page==History||page==Results||page==Insights);
     tab(Info,482,90,L"Método",page==Method);
+    tab(OpenSettings,598,108,L"Definições",page==Settings);
     d.disc(937,40,4,raw?MINT:HOT);
     d.txt(951,20,114,39,raw?L"Raw Input":L"Sem rato",14,MUTED,500);
     d.line(1049,28,1049,52,EDGE);
@@ -40,11 +41,19 @@ void App::home(Draw&d){
     d.line(90,151,95,151,PURPLE,1.5);d.line(105,151,110,151,PURPLE,1.5);
     d.line(100,141,100,146,PURPLE,1.5);d.line(100,156,100,161,PURPLE,1.5);
     d.txt(121,137,123,28,L"V A L O R A N T",14,PURPLE,650);
-    d.line(247,142,247,160,0x514966);
-    d.clockIcon(274,151,MUTED);d.txt(292,137,137,28,L"7 a 10 min",15,MUTED,500);
-    d.txt(88,163,610,66,L"Encontra a tua sens",49,INK,700);
+    d.rect(245,128,334,42,0x100f1d,.96,10);
+    for(int j=0;j<2;j++){
+        float x=j?421:249,w=j?154:172;
+        bool on=quick==bool(j);
+        if(on||hover==FullMode+j)d.rect(x,132,w,34,PURPLE,on?.24:.11,7);
+        if(on)d.edge(x+.5,132.5,w-1,33,PURPLE,.62,7);
+        d.txt(x,131,w,35,j?L"Rápido · 2–3 min":L"Completo · 7–10 min",14.5,on?INK:MUTED,on?650:500,1);
+        buttons.push_back({box(x,128,w,42),FullMode+j});
+    }
+    d.txt(88,172,610,59,L"Encontra a tua sens",48,INK,700);
     d.txt(91,229,547,28,active?L"Sessão em curso    /    Ronda "+nn(s.done+1)+L" de "+nstr(total())+L"    /    "+stageNames[phase()]:
-        Str(L"Descobre qual combina melhor precisão e rapidez."),18,0xcecadb);
+        quick?Str(L"Teste rápido · Menor precisão por ter menos rondas."):
+        Str(L"Descobre qual combina melhor precisão e rapidez."),18,quick&&!active?0xffc18f:0xcecadb);
     d.txt(91,270,115,24,L"Sens atual",16,INK,650);
     d.txt(176,270,201,24,active?L"(novo teste)":L"(opcional)",14,MUTED);
     int v=entered();
@@ -72,12 +81,13 @@ void App::home(Draw&d){
     }
     Str hint=bad?L"Usa entre 0,010 e 5,000, com até três casas decimais.":
         hover==ClearSens?L"Limpar e voltar à calibração automática.":
+        active&&quick?L"Novo teste rápido com menor precisão. Retomar mantém o original.":
         active?L"Retomar mantém a configuração da sessão em curso.":
         v>0?L"Começas com a tua sens e depois testas valores próximos.":
         L"Indica a sens do VALORANT ou deixa em branco para a estimar.";
     d.txt(91,368,535,28,hint,15,bad?HOT:MUTED);
     d.txt(50,457,500,40,L"Testes de pontaria",24,INK,650);
-    d.txt(655,461,455,36,nstr(active?total():TOTAL)+L" rondas    /    12 alvos por ronda",15,DIM,500,2);
+    d.txt(565,461,545,36,(active?Str(L"Novo teste    /    "):Str())+nstr(quick?10:TOTAL)+L" rondas    /    12 alvos por ronda",15,DIM,500,2);
     Str line1[]={L"Acerta em alvos pequenos que",L"Muda de alvo com um movimento",L"Segue o movimento lateral do"};
     Str line2[]={L"aparecem perto da mira.",L"rápido e preciso.",L"alvo e dispara uma vez."};
     for(int k=0;k<3;k++){
@@ -90,15 +100,15 @@ void App::home(Draw&d){
         d.txt(x+23,649,304,22,line2[k],15.5,MUTED);
     }
     d.mouse(60,714,DIM);d.txt(81,699,950,29,L"Mantém o mesmo DPI e o mesmo perfil do rato que usas no jogo.",14,DIM);
-    d.txt(905,699,204,29,L"103°   /   16∶9   /   SEM ZOOM",13,DIM,400,2,1);
+    d.txt(803,699,306,29,(prefs.aspect==0?L"103°   /   ":L"")+aspects[prefs.aspect]+L"   /   SEM ZOOM",13,DIM,400,2,1);
 }
 void App::method(Draw&d){
     d.txt(50,108,1000,60,L"Como funciona o teste",36,INK,700);
-    d.txt(50,172,1050,31,L"Os valores ficam ocultos durante o teste para não influenciarem os teus movimentos.",18,MUTED);
+    d.txt(50,172,1050,31,L"Completo · 30 rondas.  Rápido · 10 rondas e menor precisão. Os valores ficam ocultos durante as rondas.",17,MUTED);
     Str names[]={L"Ponto de partida",L"Exploração",L"Afinação",L"Confirmação"};
-    Str details[]={L"8 alvos",L"10 rondas",L"12 rondas",L"8 rondas"};
-    Str desc1[]={L"Se indicares a tua sens, aqueces com esse valor e ele entra no teste.",L"Experimentas cinco valores por ordem aleatória e depois pela ordem",L"Testas três valores em cada uma de duas etapas. Aproximamos os valores",L"Os dois finalistas voltam a competir em quatro pares de rondas. Só os"};
-    Str desc2[]={L"Se deixares o campo vazio, estimamos a sens com oito movimentos.",L"inversa. Os dois primeiros disparos de cada ronda são de adaptação.",L"do melhor resultado e alargamos o intervalo se ganhares num extremo.",L"disparos desta fase contam para escolher o valor recomendado."};
+    Str details[]={L"8 alvos",L"10 ou 3 rondas",L"12 ou 3 rondas",L"8 ou 4 rondas"};
+    Str desc1[]={L"Se indicares a tua sens, aqueces com esse valor e ele entra no teste.",L"No completo testas cinco valores duas vezes. No rápido testas três uma vez.",L"O modelo estima a pontuação e a incerteza de cada sens. Se duas forem",L"Os finalistas disputam quatro pares de rondas no completo e dois no rápido."};
+    Str desc2[]={L"Se deixares o campo vazio, estimamos a sens com oito movimentos.",L"Os dois primeiros disparos de cada ronda servem de adaptação.",L"promissoras, pode repeti-las e experimentar um valor intermédio.",L"Só os disparos da confirmação contam para escolher o vencedor."};
     for(int k=0;k<4;k++){
         float y=232+k*83;
         d.line(50,y+70,1110,y+70,EDGE);
@@ -133,7 +143,7 @@ void App::archive(Draw&d){
         d.txt(x[1],y,200,56,z.usable?sensText(z.best):L"Inconclusivo",18,PURPLE,650);
         d.txt(x[2],y,140,56,percent(z.a.rate()),16,INK,500);
         d.txt(x[3],y,185,56,msec(z.a.ms()),16,INK,500);
-        d.txt(x[4],y,90,56,nstr(v.data.done),16,INK,500);
+        d.txt(x[4]-6,y,140,56,nstr(v.data.done)+(v.data.quick?L" · Rápido":L""),15,v.data.quick?0xffc18f:INK,500);
         d.arrow(1073,y+28,7,PURPLE);
     }
     if(history.size()>6){
@@ -142,10 +152,81 @@ void App::archive(Draw&d){
         if((pageNumber+1)*6<int(history.size()))button(d,Next,995,655,115,40,L"Seguinte");
     }
 }
+void App::insights(Draw&d){
+    const Session& game=history.at(selected).data;
+    auto rep=game.report();int end=game.last();
+    auto vals=game.ranking(0,end);sort(vals.begin(),vals.end());
+    ResponseCurve model(game.plan,end,game.baseline!=0);
+    auto label=game.quick?L"Rápido · Menor precisão":game.classic?L"Completo · Versão anterior":L"Completo";
+    d.txt(50,101,721,51,L"Sensibilidades testadas",32,INK,700);
+    button(d,ShowResult,891,105,219,43,L"Voltar ao resultado");
+    d.txt(51,157,1034,29,Str(label)+L"    /    "+aspects[game.aspect]+L"    /    "+nstr(game.done*PER)+L" disparos pontuados",16,MUTED);
+    d.rect(50,205,644,395,PANEL,1,13);
+    d.txt(74,219,550,36,L"Exploração e afinação",21,INK,650);
+    float x0=109,x1=653,y0=286,y1=493;
+    double lo=log(double(vals.front())),hi=log(double(vals.back()));
+    auto X=[&](int v){return x0+(x1-x0)*float((log(double(v))-lo)/(hi-lo));};
+    auto Y=[&](double v){return y1-(y1-y0)*float(clamp(v,0.,100.)/100);};
+    for(int j=0;j<=4;j++){
+        float y=Y(25*j);d.line(x0,y,x1,y,EDGE);
+        d.txt(62,y-13,35,26,nstr(25*j),13,DIM,500,2,1);
+        double t=j/4.;float x=x0+(x1-x0)*float(t);
+        d.txt(x-38,y1+12,76,25,sensText(rounded(exp(lo+(hi-lo)*t))),14,MUTED,500,1,1);
+    }
+    if(!game.classic){
+        float px=0,py=0;
+        for(int i=0;i<=300;i++){
+            float t=i/300.f,x=x0+(x1-x0)*t;
+            auto f=model.predict(exp(lo+(hi-lo)*t));
+            d.line(x,Y(f.score+f.sd),x,Y(f.score-f.sd),PURPLE,1.95,.18);
+            if(i)d.line(px,py,x,Y(f.score),PURPLE,2.1);
+            px=x;py=Y(f.score);
+        }
+    }
+    float tx=0,ty=0;int selectedSens=0,id=PlotPoint;
+    for(int v:vals){
+        auto stats=game.measure(v,0,end);
+        float x=X(v),y=Y(stats.value());
+        d.disc(x,y,5,BACK);d.ring(x,y,5,WHITE,2);
+        if(v==rep.best||v==rep.other)d.ring(x,y,10,MINT,1.5);
+        buttons.push_back({box(x-9,y-9,18,18),id});
+        if(id++==hover){tx=x;ty=y;selectedSens=v;}
+    }
+    if(selectedSens){
+        auto stats=game.measure(selectedSens,0,end);
+        float left=clamp(tx-99,67.f,477.f),top=ty>357?ty-79:ty+16;
+        d.rect(left,top,199,62,0x100f19,.98,8);d.edge(left,top,199,62,PURPLE,.7,8);
+        d.txt(left,top+5,199,26,sensText(selectedSens)+L"   ·   "+number(stats.value())+L" pontos",16,INK,650,1);
+        d.txt(left,top+31,199,25,percent(stats.rate())+L"   /   "+msec(stats.ms())+L"   /   "+nstr(stats.count)+L" tiros",14,MUTED,500,1);
+    }
+    d.ring(81,565,4,WHITE,1.5);d.txt(95,551,154,28,L"Média real",14,MUTED);
+    d.ring(223,565,7,MINT,1.5);d.txt(237,551,119,28,L"Finalista",14,MUTED);
+    if(!game.classic){
+        d.rect(365,557,28,16,PURPLE,.2);d.line(365,565,393,565,PURPLE,2);
+        d.txt(406,551,274,28,L"Estimativa e incerteza do modelo",14,MUTED);
+    }
+    d.rect(713,205,397,395,PANEL,1,13);
+    d.txt(736,219,353,36,L"Confirmação",21,INK,650);
+    d.txt(736,264,355,33,sensText(rep.best)+L"    vs    "+sensText(rep.other),22,PURPLE,650);
+    d.txt(736,311,355,31,L"Vantagem média do primeiro valor",16,MUTED);
+    d.txt(736,341,355,43,number(rep.gap,2)+L" pontos",26,INK,650);
+    d.txt(736,396,355,26,L"Venceu "+nstr(rep.wins)+L" de "+nstr(rep.pairs)+L" pares de rondas.",16,INK);
+    for(int j=0;j<rep.pairs;j++){
+        auto &a=game.plan[end+2*j],&b=game.plan[end+2*j+1];
+        double v=(a.value()-b.value())*(a.sens==rep.best?1:-1);
+        float step=348.f/rep.pairs;d.rect(736+step*j,449,step-5,10,abs(v)<1e-8?DIM:v>0?MINT:HOT,1,3);
+    }
+    d.txt(736,469,354,30,L"Verde para vitórias, coral para derrotas.",14,MUTED);
+    d.line(736,517,1086,517,EDGE);
+    d.txt(736,530,360,27,L"Cada finalista enfrentou os mesmos",15,MUTED);
+    d.txt(736,553,360,27,nstr(rep.a.count)+L" alvos, por ordem baralhada.",15,MUTED);
+    d.txt(50,622,1056,29,L"Passa o rato pelos círculos para ver os resultados de cada sens. O eixo horizontal usa uma escala logarítmica.",16,MUTED);
+    d.txt(50,656,1056,29,L"Só a comparação final decide o resultado. Uma margem pequena pode desaparecer se repetires o teste.",16,MUTED);
+}
 void App::result(Draw&d){
     auto &v=history.at(selected);Report z=v.data.report();
-    bool canMore=!resume()&&v.data.done<MAX_BLOCKS;
-    d.txt(50,99,866,54,L"Resultado da calibração",32,INK,700);
+    bool canMore=!pending(v.data.quick)&&v.data.done<v.data.maximum();
+    d.txt(50,99,866,54,v.data.quick?L"Teste rápido · Menor precisão":L"Resultado da calibração",32,INK,700);
     d.txt(756,108,353,42,niceDate(v.name),15,MUTED,550,2);
     d.grad(50,173,437,268,0x2a2241,0x1e1a2c,false,1,1,14);
     d.edge(50,173,437,268,0x47385f,1,14);
@@ -189,6 +270,10 @@ void App::result(Draw&d){
     Str comment=!z.usable?L"Foca-te em acertar no alvo e faz um único clique por tentativa.":z.boundary?L"O melhor valor foi um dos extremos testados. Repete a calibração para confirmar.":
         z.reliable?L"O primeiro valor ganhou "+nstr(z.wins)+L" de "+nstr(z.pairs)+L" pares de rondas. Experimenta-o no campo de treino.":
         L"A diferença é pequena ou varia entre rondas. "+(canMore?Str(L"Faz mais oito para confirmar."):Str(L"Confirma no campo de treino."));
+    if(v.data.quick&&z.usable){
+        verdict=z.boundary?L"Estimativa rápida no limite do intervalo":L"Estimativa rápida";
+        comment=L"Menos rondas reduzem a precisão. Confirma o valor com o teste completo antes de mudares a tua sens.";
+    }
     d.txt(50,455,1060,33,verdict,20,z.reliable?MINT:PURPLE,650);
     d.txt(50,491,1050,27,comment,16,MUTED);
     for(int k=0;k<3;k++){
@@ -198,8 +283,9 @@ void App::result(Draw&d){
         d.txt(x+18,572,299,33,percent(z.detail[k].rate())+L"    ·    "+msec(z.detail[k].ms()),20,INK,650);
     }
     button(d,Export,50,647,158,47,L"Exportar CSV");
+    button(d,MoreData,221,647,163,47,L"Ver análise");
     if(canMore&&z.usable)button(d,Extend,652,647,236,47,L"Confirmar  +8 rondas");
     button(d,resume()?Resume:Again,902,647,208,47,resume()?L"Continuar teste":L"Nova calibração",true,true);
-    if(ioFailed)d.txt(223,647,419,47,L"Falha ao guardar. Exporta os dados em CSV.",14,HOT);
+    if(ioFailed)d.txt(50,696,600,30,L"Falha ao guardar. Exporta os dados em CSV.",14,HOT);
 }
 
